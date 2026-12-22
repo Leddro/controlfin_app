@@ -141,6 +141,13 @@ class MarketRepository {
           stamped: true),
       // O ranking usa histórico de preços: só existe se o robô conseguiu.
       stocks: stocks ?? const [],
+      fiis: read(
+              'fiis',
+              (j) => [
+                    for (final f in j as List)
+                      FundQuote.fromJson(Map<String, dynamic>.from(f as Map)),
+                  ]) ??
+          const [],
       quotes: read(
               'quotes',
               (j) => {

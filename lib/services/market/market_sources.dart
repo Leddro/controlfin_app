@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 import '../../models/market/market_data.dart';
+import '../../models/market/tickers.dart';
 
 /// Chaves das APIs. Só o robô de atualização (tool/update_market.dart)
 /// preenche; o app não tem chaves e só lê os dados já gravados no Firestore.
@@ -387,10 +388,11 @@ const stockUniverse = [
 /// Preço, proventos de 12 meses e histórico mensal pelo Yahoo Finance
 /// (endpoint público não documentado: pode mudar sem aviso e não funciona
 /// no navegador, que bloqueia a chamada).
+/// [suffix]: '.SA' para a B3; vazio para a bolsa americana (BDRs).
 Future<Map> _yahooChart(String ticker, String range,
-    {bool dividends = false}) async {
+    {bool dividends = false, String suffix = '.SA'}) async {
   final data = await _getJson(
-    Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$ticker.SA', {
+    Uri.https('query1.finance.yahoo.com', '/v8/finance/chart/$ticker$suffix', {
       'range': range,
       'interval': '1mo',
       if (dividends) 'events': 'div',
@@ -414,24 +416,31 @@ Future<double?> yahooPrice(String ticker) async {
   }
 }
 
-Future<StockQuote> yahooStock(String ticker) async {
-  // Duas chamadas: com 5 anos o Yahoo agrupa os proventos por mês e a soma
-  // dos últimos 12 meses sai errada; com 1 ano cada evento vem certo.
-  final recent = await _yahooChart(ticker, '1y', dividends: true);
-  final history = await _yahooChart(ticker, '5y');
-
-  final price =
-      ((recent['meta'] as Map)['regularMarketPrice'] as num).toDouble();
+/// Proventos dos últimos 12 meses numa resposta do chart com eventos.
+double _dividends12m(Map chart) {
   final cut = DateTime.now()
           .subtract(const Duration(days: 365))
           .millisecondsSinceEpoch ~/
       1000;
-  final divs = ((recent['events'] as Map?)?['dividends'] as Map?) ?? const {};
+  final divs = ((chart['events'] as Map?)?['dividends'] as Map?) ?? const {};
   var total = 0.0;
   for (final d in divs.values) {
     final m = d as Map;
     if ((m['date'] as num) > cut) total += (m['amount'] as num).toDouble();
   }
+  return total;
+}
+
+Future<StockQuote> yahooStock(String ticker, {String suffix = '.SA'}) async {
+  // Duas chamadas: com 5 anos o Yahoo agrupa os proventos por mês e a soma
+  // dos últimos 12 meses sai errada; com 1 ano cada evento vem certo.
+  final recent =
+      await _yahooChart(ticker, '1y', dividends: true, suffix: suffix);
+  final history = await _yahooChart(ticker, '5y', suffix: suffix);
+
+  final price =
+      ((recent['meta'] as Map)['regularMarketPrice'] as num).toDouble();
+  final total = _dividends12m(recent);
 
   final stamps = (history['timestamp'] as List?) ?? const [];
   final adj = ((((history['indicators'] as Map)['adjclose'] as List?)?.first
@@ -453,13 +462,16 @@ Future<StockQuote> yahooStock(String ticker) async {
   );
 }
 
-/// Lucro líquido de 12 meses e patrimônio líquido da empresa, em reais.
+/// Lucro líquido de 12 meses e patrimônio líquido da empresa, em reais (em
+/// dólar para BDRs).
 typedef Fundamentals = ({double? netIncome, double? equity, double? shares});
 
 /// Lê a resposta de fundamentals-timeseries do Yahoo: o valor mais recente
-/// de cada série. Balanço em dólar (Petrobras, Vale...) é convertido por
-/// [usdBrl]; sem câmbio, ou em outra moeda, o valor fica nulo.
-Fundamentals parseYahooFundamentals(Object? json, {double? usdBrl}) {
+/// de cada série, na moeda do preço ([currency]). Em reais, balanço em dólar
+/// (Petrobras, Vale...) é convertido por [usdBrl]. Sem câmbio, ou em outra
+/// moeda, o valor fica nulo.
+Fundamentals parseYahooFundamentals(Object? json,
+    {double? usdBrl, String currency = 'BRL'}) {
   final latest = <String, (double, String?)>{};
   final results =
       (((json as Map?)?['timeseries'] as Map?)?['result'] as List?) ?? const [];
@@ -479,11 +491,10 @@ Fundamentals parseYahooFundamentals(Object? json, {double? usdBrl}) {
   double? money(String type) {
     final v = latest[type];
     if (v == null) return null;
-    return switch (v.$2) {
-      null || 'BRL' => v.$1,
-      'USD' => usdBrl == null ? null : v.$1 * usdBrl,
-      _ => null,
-    };
+    if (v.$2 == null || v.$2 == currency) return v.$1;
+    return currency == 'BRL' && v.$2 == 'USD' && usdBrl != null
+        ? v.$1 * usdBrl
+        : null;
   }
 
   return (
@@ -494,12 +505,13 @@ Fundamentals parseYahooFundamentals(Object? json, {double? usdBrl}) {
 }
 
 /// Lucro e patrimônio pelo Yahoo Finance (sem chave; não funciona na web).
-Future<Fundamentals> yahooFundamentals(String ticker, {double? usdBrl}) async {
+Future<Fundamentals> yahooFundamentals(String ticker,
+    {double? usdBrl, String currency = 'BRL', String suffix = '.SA'}) async {
   final now = DateTime.now();
   int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
   final data = await _getJson(
     Uri.https('query1.finance.yahoo.com',
-        '/ws/fundamentals-timeseries/v1/finance/timeseries/$ticker.SA', {
+        '/ws/fundamentals-timeseries/v1/finance/timeseries/$ticker$suffix', {
       'type': 'trailingNetIncomeCommonStockholders,quarterlyCommonStockEquity,'
           'quarterlyOrdinarySharesNumber',
       // Balanços de até 18 meses atrás; mais velho que isso não serve.
@@ -508,7 +520,7 @@ Future<Fundamentals> yahooFundamentals(String ticker, {double? usdBrl}) async {
     }),
     headers: const {'User-Agent': 'Mozilla/5.0'},
   );
-  return parseYahooFundamentals(data, usdBrl: usdBrl);
+  return parseYahooFundamentals(data, usdBrl: usdBrl, currency: currency);
 }
 
 /// Tudo de uma ação para o ranking: preço, proventos, histórico, valor de
@@ -534,5 +546,49 @@ Future<StockQuote> fetchStockQuote(String ticker, {double? usdBrl}) async {
     netIncome: f.netIncome,
     equity: f.equity,
     history: q.history,
+  );
+}
+
+/// BDR pela empresa na bolsa americana (NVDC34 → NVDA), tudo em dólar:
+/// preço, proventos, lucro, patrimônio e valor de mercado (preço × ações).
+/// O Graham sai em dólar, e a margem vale para o BDR.
+Future<StockQuote> fetchBdrQuote(String bdr) async {
+  final us = bdrUnderlying(bdr);
+  if (us == null) throw MarketSourceException('$bdr fora da tabela de BDRs.');
+  final q = await yahooStock(us, suffix: '');
+  Fundamentals f = (netIncome: null, equity: null, shares: null);
+  try {
+    // Balanço em outra moeda (PagSeguro e XP publicam em reais) fica nulo:
+    // comparar com o preço em dólar daria um preço justo errado.
+    f = await yahooFundamentals(us, currency: 'USD', suffix: '');
+  } on MarketSourceException {
+    // Segue sem Graham.
+  }
+  return StockQuote(
+    symbol: bdr.toUpperCase(),
+    price: q.price,
+    dividends12m: q.dividends12m,
+    marketCap: f.shares == null ? null : q.price * f.shares!,
+    netIncome: f.netIncome,
+    equity: f.equity,
+    history: q.history,
+    underlying: us,
+  );
+}
+
+/// FII: preço, rendimentos de 12 meses e quantos meses de histórico há
+/// (uma chamada só).
+Future<FundQuote> fetchFundQuote(String ticker) async {
+  final chart = await _yahooChart(ticker, '1y', dividends: true);
+  final price =
+      ((chart['meta'] as Map)['regularMarketPrice'] as num?)?.toDouble();
+  if (price == null || price <= 0) {
+    throw MarketSourceException('Yahoo sem preço de $ticker.');
+  }
+  return FundQuote(
+    symbol: ticker.toUpperCase(),
+    price: price,
+    dividends12m: _dividends12m(chart),
+    months: ((chart['timestamp'] as List?) ?? const []).length,
   );
 }

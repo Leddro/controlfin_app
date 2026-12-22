@@ -83,7 +83,7 @@ void main() {
       'Carteira-alvo do seu perfil',
       'Fronteira eficiente',
       'Bitcoin: rede e escassez',
-      'Ações para a sua carteira',
+      'Ações e FIIs da sua carteira',
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
@@ -168,9 +168,19 @@ void main() {
         q('OUTR3', 20, 4e9, 30e9, 13),
         q('MAIS3', 15, 2e9, 18e9, 14),
       ],
-      quotes: const {'BARA3': 10, 'CARA4': 40},
+      fiis: const [
+        FundQuote(symbol: 'HGLG11', price: 160, dividends12m: 17.6),
+      ],
+      quotes: const {
+        'BARA3': 10,
+        'CARA4': 40,
+        'NVDC34': 18,
+        'HGLG11': 160,
+        'MXRF11': 10,
+      },
     );
     final fetched = <String>[];
+    final fetchedFunds = <String>[];
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.dark(useMaterial3: true),
@@ -196,17 +206,41 @@ void main() {
                   ticker: 'NOVA3',
                   assetClass: AssetClass.brStocks,
                   quantity: 10),
-              // ETF e FII não entram na análise de ações.
+              // BDR cadastrado como "Ações Brasil" (como no app real): entra
+              // pela empresa lá fora, buscada na hora.
+              Holding(
+                  ticker: 'NVDC34',
+                  assetClass: AssetClass.brStocks,
+                  quantity: 7),
+              // ETF não entra; FIIs vão para "Seus FIIs".
               Holding(
                   ticker: 'BOVA11',
                   assetClass: AssetClass.brStocks,
                   quantity: 5),
               Holding(
                   ticker: 'HGLG11', assetClass: AssetClass.reits, quantity: 5),
+              Holding(
+                  ticker: 'MXRF11', assetClass: AssetClass.reits, quantity: 5),
             ]),
             stockFetcher: (t, usd) async {
               fetched.add(t);
+              if (t == 'NVDC34') {
+                return StockQuote(
+                  symbol: t,
+                  price: 180,
+                  dividends12m: 0.04,
+                  marketCap: 4.4e12,
+                  netIncome: 73e9,
+                  equity: 79e9,
+                  history: synthetic(t, 0.02, 1, 0.05, seed: 30),
+                  underlying: 'NVDA',
+                );
+              }
               return q(t, 12, 2e9, 15e9, 20);
+            },
+            fundFetcher: (t) async {
+              fetchedFunds.add(t);
+              return FundQuote(symbol: t, price: 10, dividends12m: 0.5);
             },
           ),
         ),
@@ -215,10 +249,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(fetched, ['NOVA3']);
+    expect(fetched, ['NOVA3', 'NVDC34']);
+    expect(fetchedFunds, ['MXRF11'], reason: 'HGLG11 já veio do robô');
     expect(find.text('Suas ações'), findsOneWidget);
+    expect(find.text('Seus FIIs'), findsOneWidget);
     expect(find.text('Para diversificar'), findsOneWidget);
-    for (final t in ['BARA3', 'CARA4', 'NOVA3']) {
+    for (final t in ['BARA3', 'CARA4', 'NOVA3', 'NVDC34']) {
       expect(find.byKey(Key('held-$t')), findsOneWidget, reason: t);
     }
     expect(find.byKey(const Key('held-BOVA11')), findsNothing);
@@ -226,7 +262,26 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const Key('held-CARA4')),
-            matching: find.text('Não aumentar')),
+            matching: find.text('Considerar vender')),
+        findsOneWidget);
+    // BDR: Graham da Nvidia em dólar; não entra no ranking nem nas sugestões.
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('held-NVDC34')),
+            matching: find.textContaining('NVDA: Graham US\$')),
+        findsOneWidget);
+    expect(find.byKey(const Key('suggest-NVDC34')), findsNothing);
+    // FIIs: HGLG11 rende 11% (acima da média), mas é 94% dos FIIs: manter
+    // e diversificar. MXRF11 rende 5%.
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('fund-HGLG11')),
+            matching: find.text('Manter')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('fund-MXRF11')),
+            matching: find.text('Considerar vender')),
         findsOneWidget);
     expect(
         find.descendant(

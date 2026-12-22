@@ -23,6 +23,7 @@ final _brl0 =
     NumberFormat.currency(locale: 'pt_BR', symbol: r'R$', decimalDigits: 0);
 final _usd0 =
     NumberFormat.currency(locale: 'pt_BR', symbol: r'US$', decimalDigits: 0);
+final _usd = NumberFormat.currency(locale: 'pt_BR', symbol: r'US$');
 final _int = NumberFormat.decimalPattern('pt_BR');
 
 String _pct(double v, {int digits = 1}) =>
@@ -61,6 +62,9 @@ class MarketSection extends StatefulWidget {
   final Future<StockQuote> Function(String ticker, double? usdBrl)?
       stockFetcher;
 
+  /// O mesmo para os FIIs da carteira.
+  final Future<FundQuote> Function(String ticker)? fundFetcher;
+
   const MarketSection({
     super.key,
     required this.profile,
@@ -69,6 +73,7 @@ class MarketSection extends StatefulWidget {
     this.planner,
     this.holdings,
     this.stockFetcher,
+    this.fundFetcher,
   });
 
   @override
@@ -192,7 +197,11 @@ class _MarketSectionState extends State<MarketSection> {
                 fetcher: widget.stockFetcher ??
                     (kIsWeb
                         ? null
-                        : (t, usd) => fetchStockQuote(t, usdBrl: usd)),
+                        : (t, usd) => isBdr(t)
+                            ? fetchBdrQuote(t)
+                            : fetchStockQuote(t, usdBrl: usd)),
+                fundFetcher:
+                    widget.fundFetcher ?? (kIsWeb ? null : fetchFundQuote),
               ),
             ],
             if (data.warnings.isNotEmpty) ...[
@@ -673,21 +682,22 @@ class _BitcoinCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- Ações
 
-/// Ações de empresas da carteira (pelas classes de ações) e o valor de cada.
+/// Ações de empresas e BDRs da carteira (pelo ticker, seja qual for a
+/// classe escolhida) e o valor de cada.
 Map<String, double> heldStockValues(
-    List<Holding> holdings, double? Function(String) priceOf) {
-  const stockClasses = {
-    AssetClass.brStocks,
-    AssetClass.smallCaps,
-    AssetClass.dividends,
-  };
+        List<Holding> holdings, double? Function(String) priceOf) =>
+    _heldValues(holdings, priceOf, (t) => isCompanyStock(t) || isBdr(t));
+
+/// FIIs da carteira e o valor de cada.
+Map<String, double> heldFundValues(
+        List<Holding> holdings, double? Function(String) priceOf) =>
+    _heldValues(holdings, priceOf, isFii);
+
+Map<String, double> _heldValues(List<Holding> holdings,
+    double? Function(String) priceOf, bool Function(String) include) {
   final out = <String, double>{};
   for (final h in holdings) {
-    if (!h.isTicker ||
-        !isCompanyStock(h.ticker) ||
-        !stockClasses.contains(h.assetClass)) {
-      continue;
-    }
+    if (!h.isTicker || !include(h.ticker)) continue;
     out[h.ticker] = (out[h.ticker] ?? 0) + h.value(priceOf(h.ticker));
   }
   return out;
@@ -698,12 +708,14 @@ class _StocksCard extends StatefulWidget {
   final MarketData data;
   final List<Holding> holdings;
   final Future<StockQuote> Function(String ticker, double? usdBrl)? fetcher;
+  final Future<FundQuote> Function(String ticker)? fundFetcher;
 
   const _StocksCard({
     required this.plan,
     required this.data,
     required this.holdings,
     required this.fetcher,
+    this.fundFetcher,
   });
 
   @override
@@ -713,6 +725,34 @@ class _StocksCard extends StatefulWidget {
 class _StocksCardState extends State<_StocksCard> {
   /// Ações da carteira buscadas na hora (nulo: buscando ou falhou).
   final Map<String, StockQuote?> _live = {};
+
+  /// FIIs da carteira buscados na hora (nulo: buscando ou falhou).
+  final Map<String, FundQuote?> _liveFunds = {};
+
+  void _fetchMissingFunds(Iterable<String> tickers) {
+    final fetcher = widget.fundFetcher;
+    if (fetcher == null) return;
+    final known = {for (final f in widget.data.fiis) f.symbol};
+    final missing = tickers
+        .where((t) => !known.contains(t) && !_liveFunds.containsKey(t))
+        .toList();
+    if (missing.isEmpty) return;
+    for (final t in missing) {
+      _liveFunds[t] = null;
+    }
+    () async {
+      for (final t in missing) {
+        FundQuote? f;
+        try {
+          f = await fetcher(t);
+        } catch (_) {
+          // Fica "sem dados" até o robô coletar.
+        }
+        if (!mounted) return;
+        if (f != null) setState(() => _liveFunds[t] = f);
+      }
+    }();
+  }
 
   List<StockIdea>? _ideas;
   String _ideasKey = '';
@@ -766,10 +806,33 @@ class _StocksCardState extends State<_StocksCard> {
     final quotes = widget.data.quotes;
     final ideas = _rank();
     final byTicker = {for (final i in ideas) i.quote.symbol: i};
+    // BDRs: avaliados à parte (preço em dólar; o valor vem da cotação).
+    final bdrs = [
+      for (final q in [
+        ...widget.data.stocks,
+        for (final q in _live.values)
+          if (q != null) q,
+      ])
+        if (q.isBdr) PortfolioEngine.bdrIdea(q),
+    ];
     final held = heldStockValues(
         widget.holdings, (t) => quotes[t] ?? byTicker[t]?.quote.price);
     _fetchMissing(held.keys);
-    if (ideas.isEmpty && held.isEmpty) return const SizedBox.shrink();
+
+    final funds = [
+      ...widget.data.fiis,
+      for (final f in _liveFunds.values)
+        if (f != null) f,
+    ];
+    final fundPrice = {for (final f in funds) f.symbol: f.price};
+    final heldFunds =
+        heldFundValues(widget.holdings, (t) => quotes[t] ?? fundPrice[t]);
+    _fetchMissingFunds(heldFunds.keys);
+    final fundReviews = adviseFunds(funds: funds, heldValues: heldFunds);
+
+    if (ideas.isEmpty && held.isEmpty && heldFunds.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final targetHasStocks = widget.plan.weights.keys.any((c) =>
         c == AssetClass.brStocks ||
@@ -778,6 +841,7 @@ class _StocksCardState extends State<_StocksCard> {
     final advice = adviseStocks(
       ideas: ideas,
       heldValues: held,
+      heldOnly: bdrs,
       targetHasStocks: targetHasStocks,
     );
     Widget header(String text) => Padding(
@@ -790,15 +854,26 @@ class _StocksCardState extends State<_StocksCard> {
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: _Card(
-        title: 'Ações para a sua carteira',
+        title: 'Ações e FIIs da sua carteira',
         info: InfoButton(
           key: const Key('info-stocks'),
-          title: 'Ações para a sua carteira',
+          title: 'Ações e FIIs da sua carteira',
           text: '${advice.summary}\n\n'
               'O preço justo de cada empresa é a média de dois métodos: '
               'Graham (lucro e patrimônio) e Gordon (proventos). A '
               'porcentagem ao lado de cada ação compara o preço de hoje com '
-              'esse valor.',
+              'esse valor.\n\n'
+              'Considerar vender: a empresa teve prejuízo em 12 meses ou o '
+              'preço está mais de 50% acima do justo. Entre 10% e 50% acima: '
+              'não aumentar.\n\n'
+              'BDRs (como NVDC34) são avaliados pela empresa nos EUA, só por '
+              'Graham, em dólar. Graham foi pensado para empresas maduras e '
+              'quase sempre acha caras as de crescimento rápido.\n\n'
+              'FIIs: os rendimentos dos últimos 12 meses (DY) comparados à '
+              'média dos FIIs (${_pct(Assumptions.referenceDyReits, digits: 1)}). '
+              'Abaixo de 80% da média: não aumentar; abaixo de 60%: considerar '
+              'vender. Acima de 1,6 vez a média, o rendimento alto pode ser '
+              'sinal de risco (cota caindo): o app não sugere reforçar.',
           sections: const [
             InfoSection(
                 'Graham',
@@ -819,6 +894,10 @@ class _StocksCardState extends State<_StocksCard> {
             if (advice.held.isNotEmpty) ...[
               header('Suas ações'),
               for (final r in advice.held) _HeldRow(review: r),
+            ],
+            if (fundReviews.isNotEmpty) ...[
+              header('Seus FIIs'),
+              for (final r in fundReviews) _FundRow(review: r),
             ],
             if (ideas.isNotEmpty) ...[
               header(advice.held.isEmpty
@@ -861,8 +940,16 @@ class _StocksCardState extends State<_StocksCard> {
 
 String _signedPct(double v) => '${v >= 0 ? '+' : ''}${_pct(v, digits: 0)}';
 
-/// "Graham R$ 39,71 (+181%) • Gordon R$ 12,00 (-15%)".
+/// "Graham R$ 39,71 (+181%) • Gordon R$ 12,00 (-15%)". BDR: "NVDA: Graham
+/// US$ 15,20 (-91%)".
 String _fairLine(StockIdea i) {
+  final us = i.quote.underlying;
+  if (us != null) {
+    return i.grahamFairPrice != null
+        ? '$us: Graham ${_usd.format(i.grahamFairPrice)} '
+            '(${_signedPct(i.grahamUpside!)})'
+        : '$us: Graham ${i.hasLoss ? 'teve prejuízo' : 'sem dados'}';
+  }
   final graham = i.grahamFairPrice != null
       ? 'Graham ${_brl.format(i.grahamFairPrice)} '
           '(${_signedPct(i.grahamUpside!)})'
@@ -901,6 +988,57 @@ class _Chip extends StatelessWidget {
       );
 }
 
+/// Rótulo e cor de cada veredito (ações e FIIs).
+(String, Color) verdictStyle(HeldVerdict v) => switch (v) {
+      HeldVerdict.reinforce => ('Reforçar', const Color(0xFF4ADE80)),
+      HeldVerdict.keep => ('Manter', const Color(0xFFFBBF24)),
+      HeldVerdict.hold => ('Não aumentar', const Color(0xFFFB923C)),
+      HeldVerdict.sell => ('Considerar vender', const Color(0xFFF87171)),
+      HeldVerdict.noData => ('Sem dados', const Color(0xFFA1A1AA)),
+    };
+
+class _FundRow extends StatelessWidget {
+  final FundReview review;
+
+  const _FundRow({required this.review});
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final (label, color) = verdictStyle(review.verdict);
+    final f = review.fund;
+    return Padding(
+      key: Key('fund-${review.ticker}'),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(review.ticker,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            _Chip(label, color),
+          ]),
+          Text(
+            [
+              if (review.value > 0)
+                '${_brl.format(review.value)} • '
+                    '${_pct(review.share, digits: 0)} dos seus FIIs',
+              if (f != null)
+                'DY ${_pct(f.dividendYield)} • '
+                    '${_brl.format(f.dividends12m)} por cota em 12 meses',
+            ].join('\n'),
+            style: small,
+          ),
+          const SizedBox(height: 2),
+          Text(review.reason),
+        ],
+      ),
+    );
+  }
+}
+
 class _HeldRow extends StatelessWidget {
   final HeldStockReview review;
 
@@ -909,12 +1047,7 @@ class _HeldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
-    final (label, color) = switch (review.verdict) {
-      HeldVerdict.reinforce => ('Reforçar', const Color(0xFF4ADE80)),
-      HeldVerdict.keep => ('Manter', const Color(0xFFFBBF24)),
-      HeldVerdict.hold => ('Não aumentar', const Color(0xFFF87171)),
-      HeldVerdict.noData => ('Sem dados', const Color(0xFFA1A1AA)),
-    };
+    final (label, color) = verdictStyle(review.verdict);
     final idea = review.idea;
     return Padding(
       key: Key('held-${review.ticker}'),
@@ -933,6 +1066,7 @@ class _HeldRow extends StatelessWidget {
             review.value > 0
                 ? '${_brl.format(review.value)} • '
                     '${_pct(review.share, digits: 0)} das suas ações'
+                    '${review.idea?.quote.isBdr ?? false ? ' (BDR)' : ''}'
                 : 'Sem cotação para calcular o valor',
             style: small,
           ),

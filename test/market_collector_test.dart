@@ -52,5 +52,28 @@ void main() {
       expect(
           () => repriceStocks([], {}), throwsA(isA<MarketSourceException>()));
     });
+
+    test('BDR fica em dólar; FII pega o preço novo', () {
+      final bdr = {
+        'symbol': 'NVDC34',
+        'price': 180.0,
+        'marketCap': 4.4e12,
+        'underlying': 'NVDA',
+      };
+      // A cotação do BDR é em reais: não pode virar o preço da Nvidia.
+      expect(repriceStocks([bdr], {'NVDC34': 18.15}).single, bdr);
+
+      final funds = repriceFunds([
+        {'symbol': 'MXRF11', 'price': 9.0, 'dividends12m': 1.1},
+        {'symbol': 'SEMC11', 'price': 50.0, 'dividends12m': 4.0},
+      ], {
+        'MXRF11': 8.5,
+      });
+      expect(funds.first['price'], 8.5);
+      expect(funds.first['dividends12m'], 1.1);
+      expect(funds.last['price'], 50.0);
+      expect(FundQuote.fromJson(funds.first).dividendYield,
+          closeTo(1.1 / 8.5, 1e-9));
+    });
   });
 }

@@ -77,35 +77,59 @@ Future<CollectedMarket> collectMarket({
               s: (await alphaMonthlyAdjusted(s)).toJson(),
           });
   await step('bitcoin', () async => (await fetchBitcoin()).toJson());
-  // Universo do ranking + ações de empresas das carteiras, para avaliar o
-  // que cada usuário já tem. O câmbio converte balanços em dólar.
+  // Universo do ranking + ações de empresas e BDRs das carteiras, para
+  // avaliar o que cada usuário já tem. O câmbio converte balanços em dólar.
   final usdBrl = (docs['macro'] as Map?)?['usdBrl'] as num?;
+  final held = holdingTickers.map((t) => t.toUpperCase()).toSet();
   await step(
       'stocks',
       () async => [
             for (final s in await _stocks(
               {
                 ...stockUniverse,
-                ...holdingTickers
-                    .map((t) => t.toUpperCase())
-                    .where(isCompanyStock),
+                ...held.where((t) => isCompanyStock(t) || isBdr(t)),
               },
               usdBrl?.toDouble() ?? fallbackUsdBrl,
             ))
               s.toJson(),
           ]);
+  final fiis = held.where(isFii).toList()..sort();
+  if (fiis.isNotEmpty) {
+    await step(
+        'fiis',
+        () async => [
+              for (final f in await _funds(fiis)) f.toJson(),
+            ]);
+  }
   await step('quotes', () => _quotes(_quoteTickers(holdingTickers)));
 
   return CollectedMarket(docs, errors);
 }
 
-/// Modo rápido. [previousMacro] e [previousStocks] são os documentos já
-/// gravados: recebem só o Ibovespa e os preços novos (sem eles, só as
-/// cotações são gravadas).
+Future<List<FundQuote>> _funds(List<String> tickers) async {
+  final out = <FundQuote>[];
+  for (final t in tickers) {
+    try {
+      out.add(await fetchFundQuote(t));
+    } on MarketSourceException {
+      // Pula o fundo que falhar.
+    }
+  }
+  if (out.isEmpty) {
+    throw const MarketSourceException(
+        'Yahoo Finance não respondeu para os FIIs.');
+  }
+  return out;
+}
+
+/// Modo rápido. [previousMacro], [previousStocks] e [previousFiis] são os
+/// documentos já gravados: recebem só o Ibovespa e os preços novos (sem
+/// eles, só as cotações são gravadas).
 Future<CollectedMarket> collectQuick({
   Iterable<String> holdingTickers = const [],
   Map<String, dynamic>? previousMacro,
   List<dynamic>? previousStocks,
+  List<dynamic>? previousFiis,
   void Function(String)? log,
 }) async {
   final docs = <String, Object>{};
@@ -124,8 +148,23 @@ Future<CollectedMarket> collectQuick({
   if (previousStocks != null && quotes != null) {
     await step('stocks', () async => repriceStocks(previousStocks, quotes));
   }
+  if (previousFiis != null && previousFiis.isNotEmpty && quotes != null) {
+    await step('fiis', () async => repriceFunds(previousFiis, quotes));
+  }
   return CollectedMarket(docs, errors);
 }
+
+/// FIIs com o preço novo (os rendimentos de 12 meses não mudam no dia).
+List<Map<String, dynamic>> repriceFunds(
+        List<dynamic> funds, Map<String, double> quotes) =>
+    [
+      for (final raw in funds)
+        () {
+          final f = Map<String, dynamic>.from(raw as Map);
+          final now = quotes[f['symbol']];
+          return now == null || now <= 0 ? f : {...f, 'price': now};
+        }(),
+    ];
 
 /// Macro gravado com o Ibovespa do momento (o resto não muda no dia).
 Map<String, dynamic> withIbovespa(Map<String, dynamic> macro, double ibov,
@@ -140,7 +179,8 @@ Map<String, dynamic> withIbovespa(Map<String, dynamic> macro, double ibov,
 /// Ações do ranking com o preço novo. O valor de mercado sobe e desce junto
 /// com o preço: o lucro por ação (lucro × preço ÷ valor de mercado) e o
 /// preço justo de Graham ficam iguais, e o desconto passa a usar o preço
-/// do momento.
+/// do momento. BDRs ficam como estão: o preço gravado é o da empresa lá
+/// fora, em dólar, e a cotação é a do BDR, em reais.
 List<Map<String, dynamic>> repriceStocks(
     List<dynamic> stocks, Map<String, double> quotes) {
   if (stocks.isEmpty) {
@@ -150,6 +190,7 @@ List<Map<String, dynamic>> repriceStocks(
     for (final raw in stocks)
       () {
         final s = Map<String, dynamic>.from(raw as Map);
+        if (s['underlying'] != null) return s;
         final old = (s['price'] as num?)?.toDouble();
         final now = quotes[s['symbol']];
         if (old == null || old <= 0 || now == null) return s;
@@ -167,7 +208,9 @@ Future<List<StockQuote>> _stocks(Set<String> tickers, double? usdBrl) async {
   final out = <StockQuote>[];
   for (final t in tickers) {
     try {
-      out.add(await fetchStockQuote(t, usdBrl: usdBrl));
+      out.add(isBdr(t)
+          ? await fetchBdrQuote(t)
+          : await fetchStockQuote(t, usdBrl: usdBrl));
     } on MarketSourceException {
       // Pula a ação que falhar; o ranking segue com as outras.
     }

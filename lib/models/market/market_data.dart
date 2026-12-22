@@ -163,6 +163,11 @@ class StockQuote {
   /// Fechamentos mensais ajustados, para o beta.
   final PriceSeries history;
 
+  /// BDR: ticker da empresa lá fora (NVDA). Aí preço, valor de mercado,
+  /// lucro, patrimônio e proventos são os da empresa, em dólar, e a ação
+  /// fica fora do ranking (que usa juros e Ibovespa do Brasil).
+  final String? underlying;
+
   const StockQuote({
     required this.symbol,
     required this.price,
@@ -171,7 +176,10 @@ class StockQuote {
     this.netIncome,
     this.equity,
     required this.history,
+    this.underlying,
   });
+
+  bool get isBdr => underlying != null;
 
   double get dividendYield => price > 0 ? dividends12m / price : 0;
 
@@ -198,6 +206,7 @@ class StockQuote {
         equity: _d(j['equity']),
         history: PriceSeries.fromJson(
             Map<String, dynamic>.from(j['history'] as Map)),
+        underlying: j['underlying'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -208,6 +217,42 @@ class StockQuote {
         'netIncome': netIncome,
         'equity': equity,
         'history': history.toJson(),
+        if (underlying != null) 'underlying': underlying,
+      };
+}
+
+/// Fundo imobiliário da carteira de algum usuário: preço e rendimentos.
+class FundQuote {
+  final String symbol;
+  final double price;
+
+  /// Rendimentos pagos por cota nos últimos 12 meses.
+  final double dividends12m;
+
+  /// Meses de histórico de preço (fundo novo ainda tem poucos rendimentos).
+  final int months;
+
+  const FundQuote({
+    required this.symbol,
+    required this.price,
+    required this.dividends12m,
+    this.months = 12,
+  });
+
+  double get dividendYield => price > 0 ? dividends12m / price : 0;
+
+  factory FundQuote.fromJson(Map<String, dynamic> j) => FundQuote(
+        symbol: j['symbol'] as String,
+        price: _d(j['price'])!,
+        dividends12m: _d(j['dividends12m']) ?? 0,
+        months: (j['months'] as num?)?.toInt() ?? 12,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'symbol': symbol,
+        'price': price,
+        'dividends12m': dividends12m,
+        'months': months,
       };
 }
 
@@ -217,6 +262,9 @@ class MarketData {
   final Map<String, PriceSeries> etfs;
   final BitcoinSnapshot? bitcoin;
   final List<StockQuote> stocks;
+
+  /// FIIs das carteiras dos usuários (rendimentos de 12 meses).
+  final List<FundQuote> fiis;
 
   /// Último preço por ticker da B3 (ações, FIIs e ETFs das carteiras).
   final Map<String, double> quotes;
@@ -229,6 +277,7 @@ class MarketData {
     this.etfs = const {},
     this.bitcoin,
     this.stocks = const [],
+    this.fiis = const [],
     this.quotes = const {},
     this.warnings = const [],
   });

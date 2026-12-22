@@ -450,7 +450,13 @@ class PortfolioEngine {
   /// retorno exigido pelo CAPM, e de Graham) + fatores de Fama-French (valor
   /// pelo dividend yield e tamanho pelo valor de mercado).
   static List<StockIdea> rankStocks(
-      List<StockQuote> stocks, PriceSeries market, MacroSnapshot macro) {
+      List<StockQuote> all, PriceSeries market, MacroSnapshot macro) {
+    // BDRs estão em dólar e não se medem por juros e Ibovespa do Brasil:
+    // ficam só na avaliação da carteira ([bdrIdea]).
+    final stocks = [
+      for (final s in all)
+        if (!s.isBdr) s,
+    ];
     if (stocks.isEmpty) return const [];
     final rfBase = macro.selic / 100 - Assumptions.brazilDefaultSpread;
     final g = macro.ipcaLongTerm / 100;
@@ -512,6 +518,19 @@ class PortfolioEngine {
     ]..sort((a, b) => b.score.compareTo(a.score));
     return ideas;
   }
+
+  /// BDR avaliado pela empresa lá fora, em dólar: só Graham (Gordon e o
+  /// beta dependem dos juros e da bolsa do Brasil). A margem em dólar vale
+  /// para o BDR, que acompanha a ação lá fora.
+  static StockIdea bdrIdea(StockQuote q) => StockIdea(
+        quote: q,
+        beta: 1,
+        requiredReturn: 0,
+        gordonFairPrice: null,
+        grahamFairPrice:
+            grahamFairPrice(q.earningsPerShare, q.bookValuePerShare),
+        score: 0,
+      );
 
   static void _roundWeights(Map<AssetClass, double> weights) {
     final keys = weights.keys.toList();

@@ -1,9 +1,11 @@
-/// Ações a partir da carteira do usuário: o que fazer com as que ele já tem
-/// e quais empresas completam essa carteira.
+/// Ações e FIIs a partir da carteira do usuário: o que fazer com o que ele
+/// já tem e quais empresas completam essa carteira.
 ///
 /// * Ações que ele tem: preço justo por Graham e Gordon, mais a
-///   concentração. O app não sugere vendas (o rebalanceamento é só com
-///   compras): o pior caso é "não aumentar".
+///   concentração. BDRs: Graham da empresa lá fora, em dólar. "Considerar
+///   vender" só em casos fortes: prejuízo ou preço mais de 50% acima do
+///   justo.
+/// * FIIs: rendimentos de 12 meses (DY) comparados à média dos FIIs.
 /// * Sugestões: as mais bem avaliadas do ranking, com bônus para as que
 ///   oscilam diferente das ações dele (correlação baixa diversifica mais).
 library;
@@ -11,8 +13,9 @@ library;
 import 'market_data.dart';
 import 'portfolio_engine.dart';
 import 'portfolio_math.dart';
+import 'tickers.dart';
 
-enum HeldVerdict { reinforce, keep, hold, noData }
+enum HeldVerdict { reinforce, keep, hold, sell, noData }
 
 class HeldStockReview {
   final String ticker;
@@ -71,6 +74,20 @@ const concentrationLimit = 0.30;
 /// Preço justo médio abaixo do preço atual com essa folga: cara.
 const expensiveBelow = -0.10;
 
+/// Preço mais de 50% acima do justo (justo ÷ preço − 1 < −1/3): considerar
+/// vender.
+const sellBelow = -1 / 3;
+
+/// FII: DY abaixo dessas frações da média dos FIIs não vale aumentar /
+/// vale considerar vender; acima de [fundGoodAbove] × média, reforçar.
+const fundHoldBelow = 0.8;
+const fundSellBelow = 0.6;
+const fundGoodAbove = 1.1;
+
+/// DY acima disso × média costuma ser sinal de risco (cota caindo, renda
+/// que não se repete): manter, sem reforçar.
+const fundRiskAbove = 1.6;
+
 /// Peso da correlação na ordem das sugestões (o score do ranking vai de
 /// cerca de −2 a 2; a correlação, de −1 a 1).
 const _correlationWeight = 0.75;
@@ -87,15 +104,22 @@ double? stockCorrelation(PriceSeries a, PriceSeries b) {
 }
 
 /// [ideas]: ranking com as ações do universo e as do usuário.
-/// [heldValues]: ticker → valor em reais das ações de empresas que ele tem.
+/// [heldValues]: ticker → valor em reais das ações de empresas (e BDRs)
+/// que ele tem.
+/// [heldOnly]: avaliações que não entram no ranking nem nas sugestões
+/// (BDRs, por `PortfolioEngine.bdrIdea`).
 /// [targetHasStocks]: a carteira-alvo do perfil inclui ações.
 StockAdvice adviseStocks({
   required List<StockIdea> ideas,
   required Map<String, double> heldValues,
+  List<StockIdea> heldOnly = const [],
   bool targetHasStocks = true,
   int maxSuggestions = 3,
 }) {
-  final byTicker = {for (final i in ideas) i.quote.symbol: i};
+  final byTicker = {
+    for (final i in ideas) i.quote.symbol: i,
+    for (final i in heldOnly) i.quote.symbol: i,
+  };
   final total = heldValues.values.fold(0.0, (a, b) => a + b);
   final entries = heldValues.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
@@ -104,7 +128,7 @@ StockAdvice adviseStocks({
   for (final e in entries) {
     final share = total > 0 ? e.value / total : 0.0;
     final idea = byTicker[e.key];
-    final (verdict, reason) = _review(idea, share, heldValues.length);
+    final (verdict, reason) = _review(e.key, idea, share, heldValues.length);
     held.add(HeldStockReview(
       ticker: e.key,
       value: e.value,
@@ -117,7 +141,8 @@ StockAdvice adviseStocks({
 
   final heldHistories = [
     for (final t in heldValues.keys)
-      if (byTicker[t] != null) byTicker[t]!.quote.history,
+      if (byTicker[t] != null && !byTicker[t]!.quote.isBdr)
+        byTicker[t]!.quote.history,
   ];
   final scored = <(StockIdea, double?, double)>[];
   for (final idea in ideas) {
@@ -171,7 +196,15 @@ StockAdvice adviseStocks({
   return StockAdvice(held: held, suggestions: suggestions, summary: summary);
 }
 
-(HeldVerdict, String) _review(StockIdea? idea, double share, int count) {
+(HeldVerdict, String) _review(
+    String ticker, StockIdea? idea, double share, int count) {
+  if (idea == null && isBdr(ticker) && bdrUnderlying(ticker) == null) {
+    return (
+      HeldVerdict.noData,
+      'O app ainda não sabe qual empresa este BDR representa lá fora, por '
+          'isso não o avalia.'
+    );
+  }
   if (idea == null) {
     return (
       HeldVerdict.noData,
@@ -179,24 +212,38 @@ StockAdvice adviseStocks({
           'diária do mercado.'
     );
   }
+  final bdr = idea.quote.underlying;
+  // BDR: Graham da empresa lá fora, que pune empresas de crescimento rápido
+  // (lucro e patrimônio pequenos perto do preço).
+  final via = bdr == null ? '' : ' Avaliado pela $bdr nos EUA, só por Graham.';
   if (idea.hasLoss) {
     return (
-      HeldVerdict.hold,
-      'Teve prejuízo nos últimos 12 meses: pelo critério de Graham, não é '
-          'hora de aumentar.'
+      HeldVerdict.sell,
+      'Teve prejuízo nos últimos 12 meses: pelo critério de Graham, a '
+          'empresa não deveria estar na carteira.$via'
     );
   }
   final up = idea.upside;
   if (up == null) {
     return (
       HeldVerdict.noData,
-      'Sem lucro nem proventos informados para estimar o preço justo.'
+      bdr == null
+          ? 'Sem lucro nem proventos informados para estimar o preço justo.'
+          : 'Sem lucro e patrimônio da $bdr em dólar para estimar o preço '
+              'justo.'
+    );
+  }
+  if (up < sellBelow) {
+    return (
+      HeldVerdict.sell,
+      'Preço mais de 50% acima do justo (${_pct(up)}): vale considerar '
+          'vender e levar o dinheiro para algo mais barato.$via'
     );
   }
   if (up < expensiveBelow) {
     return (
       HeldVerdict.hold,
-      'Acima do preço justo (${_pct(up)}): não vale aumentar agora.'
+      'Acima do preço justo (${_pct(up)}): não vale aumentar agora.$via'
     );
   }
   if (share > concentrationLimit) {
@@ -212,8 +259,124 @@ StockAdvice adviseStocks({
     return (
       HeldVerdict.reinforce,
       'Abaixo do preço justo (${_pct(up)}), com a margem de segurança de '
-          'Graham.'
+          'Graham.$via'
     );
   }
-  return (HeldVerdict.keep, 'Perto do preço justo (${_pct(up)}).');
+  return (HeldVerdict.keep, 'Perto do preço justo (${_pct(up)}).$via');
 }
+
+// ---------------------------------------------------------------- FIIs
+
+class FundReview {
+  final String ticker;
+  final double value;
+
+  /// Fração dos FIIs do usuário (0 a 1).
+  final double share;
+  final FundQuote? fund;
+  final HeldVerdict verdict;
+  final String reason;
+
+  const FundReview({
+    required this.ticker,
+    required this.value,
+    required this.share,
+    required this.fund,
+    required this.verdict,
+    required this.reason,
+  });
+}
+
+/// Avalia os FIIs do usuário pelos rendimentos de 12 meses (DY) contra a
+/// média dos FIIs ([referenceDy]). [heldValues]: ticker → valor em reais.
+List<FundReview> adviseFunds({
+  required List<FundQuote> funds,
+  required Map<String, double> heldValues,
+  double referenceDy = Assumptions.referenceDyReits,
+}) {
+  final byTicker = {for (final f in funds) f.symbol: f};
+  final total = heldValues.values.fold(0.0, (a, b) => a + b);
+  final entries = heldValues.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return [
+    for (final e in entries)
+      () {
+        final share = total > 0 ? e.value / total : 0.0;
+        final fund = byTicker[e.key];
+        final (verdict, reason) =
+            _reviewFund(fund, share, heldValues.length, referenceDy);
+        return FundReview(
+          ticker: e.key,
+          value: e.value,
+          share: share,
+          fund: fund,
+          verdict: verdict,
+          reason: reason,
+        );
+      }(),
+  ];
+}
+
+(HeldVerdict, String) _reviewFund(
+    FundQuote? f, double share, int count, double ref) {
+  if (f == null) {
+    return (
+      HeldVerdict.noData,
+      'Ainda sem dados deste fundo. Eles chegam na próxima atualização '
+          'diária do mercado.'
+    );
+  }
+  final dy = f.dividendYield;
+  final avg = _plainPct(ref);
+  if (f.months < 12) {
+    return (
+      HeldVerdict.noData,
+      'Fundo com menos de 12 meses de histórico: ainda não dá para comparar '
+          'os rendimentos.'
+    );
+  }
+  // Zero quase sempre é um ETF que reinveste, fora da lista [etfClasses], e
+  // não um FII ruim: não dá para sugerir venda.
+  if (dy <= 0) {
+    return (
+      HeldVerdict.noData,
+      'Sem rendimentos registrados nos últimos 12 meses. Se for um ETF, é '
+          'normal: muitos reinvestem. Se for um FII, confira o fundo.'
+    );
+  }
+  final rendeu = 'Rendeu ${_plainPct1(dy)} em 12 meses';
+  if (dy < ref * fundSellBelow) {
+    return (
+      HeldVerdict.sell,
+      '$rendeu, bem abaixo da média dos FIIs ($avg): vale considerar vender.'
+    );
+  }
+  if (dy < ref * fundHoldBelow) {
+    return (
+      HeldVerdict.hold,
+      '$rendeu, abaixo da média dos FIIs ($avg): não vale aumentar agora.'
+    );
+  }
+  if (share > concentrationLimit && count > 1) {
+    return (
+      HeldVerdict.keep,
+      '$rendeu, mas já é ${_plainPct(share)} dos seus FIIs: prefira '
+          'diversificar.'
+    );
+  }
+  if (dy >= ref * fundRiskAbove) {
+    return (
+      HeldVerdict.keep,
+      '$rendeu, muito acima da média dos FIIs ($avg). Pode ser sinal de '
+          'risco (cota caindo ou renda que não se repete): confira o fundo '
+          'antes de reforçar.'
+    );
+  }
+  if (dy >= ref * fundGoodAbove) {
+    return (HeldVerdict.reinforce, '$rendeu, acima da média dos FIIs ($avg).');
+  }
+  return (HeldVerdict.keep, '$rendeu, perto da média dos FIIs ($avg).');
+}
+
+String _plainPct1(double v) =>
+    '${(v * 100).toStringAsFixed(1).replaceAll('.', ',')}%';

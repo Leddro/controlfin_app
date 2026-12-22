@@ -74,6 +74,7 @@ Future<void> main(List<String> args) async {
                 ? Map<String, dynamic>.from(previousMacro)
                 : null,
             previousStocks: await firestore?.readPayload('stocks') as List?,
+            previousFiis: await firestore?.readPayload('fiis') as List?,
             log: print,
           )
         : await collectMarket(

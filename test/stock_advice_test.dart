@@ -163,6 +163,24 @@ void main() {
           reason: 'sem câmbio não dá para converter');
     });
 
+    test('BDR: só aceita balanço em dólar, sem converter', () {
+      Fundamentals parse(String cur) => parseYahooFundamentals({
+            'timeseries': {
+              'result': [
+                series('trailingNetIncomeCommonStockholders',
+                    [('2026-09-30', cur, 2e9)]),
+                series(
+                    'quarterlyCommonStockEquity', [('2026-09-30', cur, 15e9)]),
+              ],
+            },
+          }, currency: 'USD');
+      expect(parse('USD').netIncome, 2e9);
+      expect(parse('USD').equity, 15e9);
+      expect(parse('BRL').netIncome, isNull, reason: 'PagSeguro, XP, Inter');
+      expect(parse('BRL').equity, isNull);
+      expect(parse('EUR').netIncome, isNull);
+    });
+
     test('em reais fica como está; resposta vazia não quebra', () {
       final f = parseYahooFundamentals({
         'timeseries': {
@@ -188,12 +206,14 @@ void main() {
       final ideas = [
         _idea('BARA3', graham: 20, gordon: 14, seed: 3), // +70%
         _idea('JUST3', graham: 11, gordon: 10, seed: 4), // +5%
+        _idea('MEIO3', graham: 8, gordon: 9, seed: 7), // -15%
         _idea('CARA3', graham: 5, gordon: 6, seed: 5), // -45%
         _idea('PREJ3', netIncome: -1e6, gordon: 30, seed: 6),
       ];
       final advice = adviseStocks(ideas: ideas, heldValues: {
         'BARA3': 1000,
         'JUST3': 1000,
+        'MEIO3': 1000,
         'CARA3': 1000,
         'PREJ3': 1000,
         'NOVA3': 1000,
@@ -201,10 +221,115 @@ void main() {
       final v = {for (final r in advice.held) r.ticker: r.verdict};
       expect(v['BARA3'], HeldVerdict.reinforce);
       expect(v['JUST3'], HeldVerdict.keep);
-      expect(v['CARA3'], HeldVerdict.hold);
-      expect(v['PREJ3'], HeldVerdict.hold, reason: 'Graham exige lucro');
+      expect(v['MEIO3'], HeldVerdict.hold, reason: 'cara, mas menos de 50%');
+      expect(v['CARA3'], HeldVerdict.sell, reason: 'mais de 50% acima');
+      expect(v['PREJ3'], HeldVerdict.sell, reason: 'Graham exige lucro');
       expect(v['NOVA3'], HeldVerdict.noData);
-      expect(advice.held.first.share, closeTo(0.2, 1e-9));
+      expect(advice.held.first.share, closeTo(1 / 6, 1e-9));
+    });
+
+    test('BDR: avaliado pela empresa lá fora, fora das sugestões', () {
+      // Lucro 10, patrimônio 50, valor de mercado 1000 e preço 100 (US$):
+      // LPA 1, VPA 5, Graham = √(22,5 × 1 × 5) ≈ 10,6 → −89%.
+      final nvda = StockQuote(
+        symbol: 'NVDC34',
+        price: 100,
+        dividends12m: 0.04,
+        marketCap: 1000,
+        netIncome: 10,
+        equity: 50,
+        history: _series('NVDC34', followsMarket: true),
+        underlying: 'NVDA',
+      );
+      final idea = PortfolioEngine.bdrIdea(nvda);
+      expect(idea.grahamFairPrice, closeTo(math.sqrt(22.5 * 5), 1e-9));
+      expect(idea.gordonFairPrice, isNull);
+      final advice = adviseStocks(
+        ideas: [_idea('BARA3', graham: 20, seed: 3)],
+        heldOnly: [idea],
+        heldValues: {'NVDC34': 1000, 'BARA3': 1000},
+      );
+      final r = advice.held.firstWhere((r) => r.ticker == 'NVDC34');
+      expect(r.verdict, HeldVerdict.sell);
+      expect(r.reason, contains('NVDA'));
+      expect(advice.suggestions.any((s) => s.idea.quote.symbol == 'NVDC34'),
+          isFalse);
+    });
+
+    test('BDR fora da tabela: não promete dados que não chegam', () {
+      final held = adviseStocks(
+        ideas: const [],
+        heldValues: {'ZZZZ34': 1000, 'NVDC34': 1000},
+      ).held;
+      String reason(String t) => held.firstWhere((r) => r.ticker == t).reason;
+      expect(held.every((r) => r.verdict == HeldVerdict.noData), isTrue);
+      expect(reason('ZZZZ34'), isNot(contains('próxima atualização')));
+      expect(reason('NVDC34'), contains('próxima atualização'));
+    });
+
+    test('FIIs pelos rendimentos contra a média', () {
+      FundQuote f(String s, double dy, {int months = 12}) => FundQuote(
+          symbol: s, price: 10, dividends12m: dy * 10, months: months);
+      final reviews = adviseFunds(
+        referenceDy: 0.10,
+        funds: [
+          f('BOMM11', 0.12),
+          f('ALTO11', 0.20),
+          f('MEDI11', 0.10),
+          f('FRAC11', 0.07),
+          f('RUIM11', 0.05),
+          f('ZERO11', 0),
+          f('NOVO11', 0.02, months: 4),
+        ],
+        heldValues: {
+          for (final t in [
+            'BOMM11',
+            'ALTO11',
+            'MEDI11',
+            'FRAC11',
+            'RUIM11',
+            'ZERO11'
+          ]) ...{
+            t: 1000.0,
+          },
+          'NOVO11': 1000,
+          'SEMD11': 1000,
+        },
+      );
+      final v = {for (final r in reviews) r.ticker: r.verdict};
+      expect(v['BOMM11'], HeldVerdict.reinforce);
+      expect(v['ALTO11'], HeldVerdict.keep, reason: 'DY alto demais: risco');
+      expect(v['MEDI11'], HeldVerdict.keep);
+      expect(v['FRAC11'], HeldVerdict.hold);
+      expect(v['RUIM11'], HeldVerdict.sell);
+      expect(v['ZERO11'], HeldVerdict.noData,
+          reason: 'pode ser um ETF que reinveste');
+      expect(v['NOVO11'], HeldVerdict.noData, reason: 'menos de 12 meses');
+      expect(v['SEMD11'], HeldVerdict.noData);
+      expect(reviews.firstWhere((r) => r.ticker == 'BOMM11').reason,
+          contains('12,0%'));
+    });
+
+    test('tickers: BDR, FII e o ticker lá fora', () {
+      expect(isBdr('NVDC34'), isTrue);
+      expect(isBdr('AAPL34'), isTrue);
+      expect(isBdr('PETR4'), isFalse);
+      expect(bdrUnderlying('NVDC34'), 'NVDA');
+      expect(bdrUnderlying('AAPL34'), 'AAPL');
+      expect(bdrUnderlying('jbss32'), 'JBS', reason: 'JBSS é outra empresa');
+      expect(bdrUnderlying('AURA33'), 'AUGO', reason: 'AURA é outra empresa');
+      expect(bdrUnderlying('BERK34'), 'BRK-A',
+          reason: 'o Yahoo conta as ações em unidades da classe A');
+      expect(bdrUnderlying('ZZZZ34'), isNull, reason: 'não adivinha');
+      expect(bdrUnderlying('PETR4'), isNull);
+      expect(guessAssetClass('NVDC34'), AssetClass.global);
+      for (final etf in ['GOLD11', 'XINA11', 'ACWI11', 'BOVX11']) {
+        expect(isFii(etf), isFalse, reason: '$etf é ETF');
+      }
+      expect(isFii('MXRF11'), isTrue);
+      expect(isFii('BOVA11'), isFalse, reason: 'ETF');
+      expect(isFii('TAEE11'), isFalse, reason: 'unit de empresa');
+      expect(isCompanyStock('NVDC34'), isFalse);
     });
 
     test('barata mas concentrada: manter e diversificar', () {
