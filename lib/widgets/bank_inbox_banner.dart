@@ -6,6 +6,7 @@ import '../models/bank_notification.dart';
 import '../pages/bank_notifications_page.dart';
 import '../services/bank_notification_service.dart';
 import '../services/notification_samples_service.dart';
+import 'app_colors.dart';
 
 /// Aviso na Início: movimentações das notificações dos bancos esperando
 /// confirmação. Some quando não há nada (e fora do Android).
@@ -80,11 +81,10 @@ class _BankInboxBannerState extends State<BankInboxBanner>
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: const Color(0xFFFBBF24).withValues(alpha: 0.12),
+        color: AppColors.gold.withValues(alpha: 0.12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-              color: const Color(0xFFFBBF24).withValues(alpha: 0.45)),
+          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -93,7 +93,7 @@ class _BankInboxBannerState extends State<BankInboxBanner>
             padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
             child: Row(children: [
               const Icon(Icons.notifications_active_rounded,
-                  color: Color(0xFFFBBF24)),
+                  color: AppColors.gold),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

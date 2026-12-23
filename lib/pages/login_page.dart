@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_logo.dart';
 
 class LoginPage extends StatefulWidget {
@@ -76,7 +77,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: TextStyle(color: Colors.white)),
                           TextSpan(
                               text: 'Fin',
-                              style: TextStyle(color: Color(0xFFFBBF24))),
+                              style: TextStyle(color: AppColors.gold)),
                         ],
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/credit_card.dart';
 import '../services/card_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/card_editor_sheet.dart';
 import '../widgets/card_widgets.dart';
 import '../widgets/app_header.dart';
@@ -111,7 +112,7 @@ class _CardsPageState extends State<CardsPage> {
                 padding: const EdgeInsets.all(32),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.credit_card_rounded,
-                      size: 56, color: Color(0xFFFBBF24)),
+                      size: 56, color: AppColors.gold),
                   const SizedBox(height: 16),
                   Text('Nenhum cartão ainda',
                       style: theme.textTheme.titleLarge

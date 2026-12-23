@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart'; // gerado pelo comando `flutterfire configure`
 import 'pages/main_shell.dart';
 import 'pages/login_page.dart';
+import 'widgets/app_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,8 +28,6 @@ class FinancasApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const yellow = Color(0xFFFBBF24);
-    const bg = Color(0xFF0A0A0A);
     return MaterialApp(
       title: 'ControlFin',
       debugShowCheckedModeBanner: false,
@@ -42,20 +41,27 @@ class FinancasApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: yellow,
+          seedColor: AppColors.gold,
           brightness: Brightness.dark,
+          primary: AppColors.gold,
+          onPrimary: AppColors.background,
         ),
-        scaffoldBackgroundColor: bg,
+        scaffoldBackgroundColor: AppColors.background,
         appBarTheme: const AppBarTheme(
-          backgroundColor: bg,
+          backgroundColor: AppColors.background,
           foregroundColor: Colors.white,
           elevation: 0,
         ),
+        // Vale também para os botões tonais, que sem isto ficam marrons.
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: yellow,
-            foregroundColor: bg,
+            backgroundColor: AppColors.gold,
+            foregroundColor: AppColors.background,
           ),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: AppColors.gold,
+          foregroundColor: AppColors.background,
         ),
       ),
       home: home ??

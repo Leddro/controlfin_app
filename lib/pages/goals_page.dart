@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../models/savings_goal.dart';
 import '../models/tx.dart' show parseMoney;
 import '../services/savings_goals_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_header.dart';
 import '../widgets/info_button.dart';
 
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 const _cardColor = Color(0xFF1A1A1A);
-const _green = Color(0xFF4ADE80);
-const _red = Color(0xFFF87171);
+const _green = AppColors.gain;
+const _red = AppColors.loss;
 
 /// Ícones que o usuário pode escolher (a chave é o que vai para o Firestore).
 const goalIcons = <String, IconData>{

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/community_report_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_header.dart';
 import 'community_reports_page.dart';
 
@@ -217,8 +218,7 @@ class _ReportsAdminPageState extends State<ReportsAdminPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48),
             child: Column(children: [
-              const Icon(Icons.inbox_rounded,
-                  size: 44, color: Color(0xFFFBBF24)),
+              const Icon(Icons.inbox_rounded, size: 44, color: AppColors.gold),
               const SizedBox(height: 12),
               Text(
                 all.isEmpty
@@ -268,9 +268,8 @@ class _AdminCard extends StatelessWidget {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
     final r = report;
-    final kindColor = r.kind == ReportKind.bug
-        ? const Color(0xFFF87171)
-        : const Color(0xFFFBBF24);
+    final kindColor =
+        r.kind == ReportKind.bug ? AppColors.loss : AppColors.gold;
     return Container(
       key: Key('admin-report-${r.id}'),
       padding: const EdgeInsets.all(14),
@@ -374,8 +373,7 @@ class _SetupHelp extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Icon(Icons.lock_outline_rounded,
-            size: 44, color: Color(0xFFFBBF24)),
+        const Icon(Icons.lock_outline_rounded, size: 44, color: AppColors.gold),
         const SizedBox(height: 12),
         Text('Falta liberar os reports no Firestore',
             textAlign: TextAlign.center,

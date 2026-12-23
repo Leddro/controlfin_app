@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../models/credit_card.dart';
 import '../services/invoice_detection.dart';
+import 'app_colors.dart';
 import 'card_widgets.dart';
 
 final _day = DateFormat('dd/MM/yyyy');
@@ -417,13 +418,12 @@ class _DetectedBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBBF24).withValues(alpha: 0.10),
+        color: AppColors.gold.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
-        border:
-            Border.all(color: const Color(0xFFFBBF24).withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFBBF24)),
+        const Icon(Icons.auto_awesome_rounded, color: AppColors.gold),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -499,12 +499,12 @@ class _DayButton extends StatelessWidget {
           color: const Color(0xFF1A1A1A),
           border: Border.all(
             color: missing
-                ? const Color(0xFFFBBF24).withValues(alpha: 0.7)
+                ? AppColors.gold.withValues(alpha: 0.7)
                 : Colors.white.withValues(alpha: 0.10),
           ),
         ),
         child: Row(children: [
-          Icon(icon, size: 20, color: const Color(0xFFFBBF24)),
+          Icon(icon, size: 20, color: AppColors.gold),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -556,7 +556,7 @@ class _DayPicker extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       color: d == selected
-                          ? const Color(0xFFFBBF24)
+                          ? AppColors.gold
                           : Colors.white.withValues(alpha: 0.05),
                     ),
                     child: Text(

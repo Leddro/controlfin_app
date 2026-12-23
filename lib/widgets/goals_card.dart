@@ -4,14 +4,15 @@ import 'package:intl/intl.dart';
 import '../models/market/contribution.dart';
 import '../models/tx.dart';
 import '../models/user_settings.dart';
+import 'app_colors.dart';
 import 'expense_type_dialog.dart';
 import 'info_button.dart';
 
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 
-const _teal = Color(0xFF4ADE80);
-const _amber = Color(0xFFFBBF24);
-const _red = Color(0xFFF87171);
+const _teal = AppColors.gain;
+const _amber = AppColors.gold;
+const _red = AppColors.loss;
 
 class GoalsCard extends StatelessWidget {
   final UserSettings settings;

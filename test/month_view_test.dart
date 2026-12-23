@@ -125,8 +125,8 @@ void main() {
       ),
     ));
     expect(tester.takeException(), isNull);
-    final label = tester.getCenter(find.text('Entradas'));
-    final value = tester.getCenter(find.textContaining('12.345,67'));
+    final label = tester.getTopLeft(find.text('Entradas'));
+    final value = tester.getTopLeft(find.textContaining('12.345,67'));
     expect((label.dx - value.dx).abs(), lessThan(1));
   });
 }

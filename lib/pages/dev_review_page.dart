@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/bank_notification.dart';
 import '../services/notification_samples_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_header.dart';
 
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
@@ -235,7 +236,7 @@ class _DevReviewPageState extends State<DevReviewPage> {
             padding: const EdgeInsets.symmetric(vertical: 48),
             child: Column(children: [
               const Icon(Icons.fact_check_outlined,
-                  size: 44, color: Color(0xFFFBBF24)),
+                  size: 44, color: AppColors.gold),
               const SizedBox(height: 12),
               Text(
                 all.isEmpty
@@ -274,8 +275,7 @@ class _SetupHelp extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Icon(Icons.lock_outline_rounded,
-            size: 44, color: Color(0xFFFBBF24)),
+        const Icon(Icons.lock_outline_rounded, size: 44, color: AppColors.gold),
         const SizedBox(height: 12),
         Text('Falta liberar a revisão no Firestore',
             textAlign: TextAlign.center,
@@ -341,16 +341,10 @@ class _SampleCard extends StatelessWidget {
           Icons.block_rounded,
           theme.colorScheme.outline
         ),
-      NotificationKind.unknown => (
-          Icons.help_outline_rounded,
-          const Color(0xFFFBBF24)
-        ),
-      NotificationKind.cancel => (Icons.undo_rounded, const Color(0xFFF87171)),
-      NotificationKind.pixIn => (
-          Icons.south_west_rounded,
-          const Color(0xFF4ADE80)
-        ),
-      _ => (Icons.north_east_rounded, const Color(0xFFF87171)),
+      NotificationKind.unknown => (Icons.help_outline_rounded, AppColors.gold),
+      NotificationKind.cancel => (Icons.undo_rounded, AppColors.loss),
+      NotificationKind.pixIn => (Icons.south_west_rounded, AppColors.gain),
+      _ => (Icons.north_east_rounded, AppColors.loss),
     };
     final deviceDiffers = s.deviceKind != null && s.deviceKind != p.kind.name;
     final deviceLabel = NotificationKind.values
@@ -364,9 +358,9 @@ class _SampleCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: s.review == 'ok'
-              ? const Color(0xFF4ADE80).withValues(alpha: 0.5)
+              ? AppColors.gain.withValues(alpha: 0.5)
               : s.review == 'wrong'
-                  ? const Color(0xFFF87171).withValues(alpha: 0.6)
+                  ? AppColors.loss.withValues(alpha: 0.6)
                   : Colors.white.withValues(alpha: 0.08),
         ),
       ),
@@ -422,15 +416,15 @@ class _SampleCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 24),
             child: Text('Observação: ${s.note}',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: const Color(0xFFF87171))),
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: AppColors.loss)),
           ),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
             child: _ReviewButton(
               selected: s.review == 'ok',
-              color: const Color(0xFF4ADE80),
+              color: AppColors.gain,
               icon: Icons.check_rounded,
               label: 'Certo',
               onTap: onRight,
@@ -440,7 +434,7 @@ class _SampleCard extends StatelessWidget {
           Expanded(
             child: _ReviewButton(
               selected: s.review == 'wrong',
-              color: const Color(0xFFF87171),
+              color: AppColors.loss,
               icon: Icons.close_rounded,
               label: 'Errado',
               onTap: onWrong,

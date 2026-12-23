@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models/credit_card.dart';
 import '../services/tx_service.dart';
+import 'app_colors.dart';
 import 'card_widgets.dart';
 import 'info_button.dart';
 
@@ -71,16 +72,15 @@ class UpcomingCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBBF24).withValues(alpha: 0.08),
+        color: AppColors.gold.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
-        border:
-            Border.all(color: const Color(0xFFFBBF24).withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.update_rounded, color: Color(0xFFFBBF24)),
+            const Icon(Icons.update_rounded, color: AppColors.gold),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -104,8 +104,7 @@ class UpcomingCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(_money.format(total),
                 style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFFFBBF24))),
+                    fontWeight: FontWeight.w800, color: AppColors.gold)),
           ]),
           const SizedBox(height: 8),
           if (fromThisMonth > 0)

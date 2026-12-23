@@ -14,6 +14,7 @@ import '../../models/market/stock_advice.dart';
 import '../../services/holdings_service.dart';
 import '../../services/market/market_repository.dart';
 import '../../services/market/market_sources.dart';
+import '../app_colors.dart';
 import '../info_button.dart';
 import 'contribution_section.dart';
 
@@ -31,9 +32,9 @@ String _pct(double v, {int digits = 1}) =>
 
 Color classColor(AssetClass c) => switch (c) {
       AssetClass.fixedIncome => const Color(0xFF38BDF8),
-      AssetClass.brStocks => const Color(0xFF4ADE80),
+      AssetClass.brStocks => AppColors.gain,
       AssetClass.smallCaps => const Color(0xFFA3E635),
-      AssetClass.dividends => const Color(0xFFFBBF24),
+      AssetClass.dividends => AppColors.gold,
       AssetClass.reits => const Color(0xFFF472B6),
       AssetClass.global => const Color(0xFFA78BFA),
       AssetClass.bitcoin => const Color(0xFFFB923C),
@@ -540,7 +541,7 @@ class _FrontierCard extends StatelessWidget {
                 LineChartBarData(
                   spots: frontier,
                   isCurved: true,
-                  color: const Color(0xFFFBBF24),
+                  color: AppColors.gold,
                   barWidth: 3,
                   dotData: const FlDotData(show: false),
                 ),
@@ -561,7 +562,7 @@ class _FrontierCard extends StatelessWidget {
                         radius: 7,
                         color: Colors.white,
                         strokeWidth: 3,
-                        strokeColor: const Color(0xFFFBBF24)),
+                        strokeColor: AppColors.gold),
                   ),
                 ),
               ],
@@ -604,19 +605,19 @@ class _BitcoinCard extends StatelessWidget {
     final (label, color, signalText) = switch (signal) {
       BitcoinSignal.cheap => (
           'Barato frente à rede',
-          const Color(0xFF4ADE80),
+          AppColors.gain,
           'O valor de mercado está abaixo do que o tamanho da rede '
               'costuma sustentar.'
         ),
       BitcoinSignal.fair => (
           'Perto do valor da rede',
-          const Color(0xFFFBBF24),
+          AppColors.gold,
           'O valor de mercado está próximo do que o tamanho da rede '
               'costuma sustentar.'
         ),
       BitcoinSignal.expensive => (
           'Caro frente à rede',
-          const Color(0xFFF87171),
+          AppColors.loss,
           'O valor de mercado está bem acima do que o tamanho da rede '
               'costuma sustentar.'
         ),
@@ -966,8 +967,8 @@ String _fairLine(StockIdea i) {
 Color _upColor(BuildContext context, double? up) => up == null
     ? Theme.of(context).colorScheme.outline
     : up >= 0
-        ? const Color(0xFF4ADE80)
-        : const Color(0xFFF87171);
+        ? AppColors.gain
+        : AppColors.loss;
 
 class _Chip extends StatelessWidget {
   final String label;
@@ -990,10 +991,10 @@ class _Chip extends StatelessWidget {
 
 /// Rótulo e cor de cada veredito (ações e FIIs).
 (String, Color) verdictStyle(HeldVerdict v) => switch (v) {
-      HeldVerdict.reinforce => ('Reforçar', const Color(0xFF4ADE80)),
-      HeldVerdict.keep => ('Manter', const Color(0xFFFBBF24)),
+      HeldVerdict.reinforce => ('Reforçar', AppColors.gain),
+      HeldVerdict.keep => ('Manter', AppColors.gold),
       HeldVerdict.hold => ('Não aumentar', const Color(0xFFFB923C)),
-      HeldVerdict.sell => ('Considerar vender', const Color(0xFFF87171)),
+      HeldVerdict.sell => ('Considerar vender', AppColors.loss),
       HeldVerdict.noData => ('Sem dados', const Color(0xFFA1A1AA)),
     };
 

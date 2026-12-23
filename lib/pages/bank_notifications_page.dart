@@ -12,6 +12,7 @@ import '../services/card_service.dart';
 import '../services/notification_samples_service.dart';
 import '../services/settings_service.dart';
 import '../services/tx_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_header.dart';
 import '../widgets/card_widgets.dart';
 import '../widgets/info_button.dart';
@@ -316,7 +317,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 44, color: const Color(0xFFFBBF24)),
+          Icon(icon, size: 44, color: AppColors.gold),
           const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center),
         ]),
@@ -346,8 +347,7 @@ class _AccessPanel extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
             Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                size: 20,
-                color: ok ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24)),
+                size: 20, color: ok ? AppColors.gain : AppColors.gold),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

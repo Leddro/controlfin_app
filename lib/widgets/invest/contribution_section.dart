@@ -12,6 +12,7 @@ import '../../services/holdings_service.dart';
 import '../../services/market/market_sources.dart';
 import '../../services/settings_service.dart';
 import '../../services/tx_service.dart';
+import '../app_colors.dart';
 import '../info_button.dart';
 import 'market_section.dart' show classColor;
 
@@ -243,7 +244,7 @@ class FocusCard extends StatelessWidget {
   });
 
   static const _spendColor = Color(0xFF52525B);
-  static const _reserveColor = Color(0xFF4ADE80);
+  static const _reserveColor = AppColors.gain;
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +385,7 @@ class FocusCard extends StatelessWidget {
               '${_brl.format(plan.recentSurplus)}, mais que a meta. Se '
               'continuar assim, aporte também a diferença '
               '(${_brl.format(plan.recentSurplus! - plan.amount)}).',
-              style: const TextStyle(color: Color(0xFF4ADE80)),
+              style: const TextStyle(color: AppColors.gain),
             ),
           ],
           if (plan.toReserve > 0 && onUpdateReserve != null)

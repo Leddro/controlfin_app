@@ -7,6 +7,7 @@ import '../models/credit_card.dart';
 import '../models/tx.dart';
 import '../models/user_settings.dart';
 import '../services/invoice_detection.dart';
+import 'app_colors.dart';
 import 'card_editor_sheet.dart';
 import 'card_widgets.dart';
 
@@ -524,10 +525,10 @@ class _ImportReviewSheetState extends State<ImportReviewSheet> {
   Widget _cardPanel(ThemeData theme) {
     final card = _card;
     final (badgeText, badgeColor) = switch (_source) {
-      _CardSource.recognized => ('Reconhecido', const Color(0xFF4ADE80)),
+      _CardSource.recognized => ('Reconhecido', AppColors.gain),
       _CardSource.created => (
           _needsConfirm ? 'Novo • confira as datas' : 'Novo cartão',
-          const Color(0xFFFBBF24)
+          AppColors.gold
         ),
       _CardSource.chosen => ('Escolhido', theme.colorScheme.outline),
       _CardSource.none => ('', Colors.transparent),
@@ -543,7 +544,7 @@ class _ImportReviewSheetState extends State<ImportReviewSheet> {
         children: [
           if (card == null)
             Row(children: [
-              const Icon(Icons.help_outline_rounded, color: Color(0xFFFBBF24)),
+              const Icon(Icons.help_outline_rounded, color: AppColors.gold),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text('Não reconhecemos o cartão desta fatura.',
@@ -637,7 +638,7 @@ class _ImportReviewSheetState extends State<ImportReviewSheet> {
     return Row(children: [
       Icon(matches ? Icons.verified_rounded : Icons.info_outline_rounded,
           size: 18,
-          color: matches ? const Color(0xFF4ADE80) : theme.colorScheme.outline),
+          color: matches ? AppColors.gain : theme.colorScheme.outline),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
@@ -702,7 +703,6 @@ class _ImportReviewSheetState extends State<ImportReviewSheet> {
           Text(_money.format(item.amount),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFF87171),
               )),
         ]),
         // Linha 2: data, parcela e aviso de repetido
@@ -767,7 +767,7 @@ class _InfoTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Icon(icon, size: 20, color: const Color(0xFFFBBF24)),
+          Icon(icon, size: 20, color: AppColors.gold),
           const SizedBox(width: 8),
           Expanded(
             child: Column(

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models/credit_card.dart';
 import '../models/tx.dart';
+import 'app_colors.dart';
 import 'card_widgets.dart';
 
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
@@ -94,7 +95,7 @@ class InvoicesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            const Icon(Icons.credit_card_rounded, color: Color(0xFFFBBF24)),
+            const Icon(Icons.credit_card_rounded, color: AppColors.gold),
             const SizedBox(width: 8),
             Expanded(
               child: Text('Faturas do mês',
@@ -155,9 +156,7 @@ class InvoicesCard extends StatelessWidget {
                 ),
                 Text(_money.format(total),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: Color(0xFFF87171))),
+                        fontWeight: FontWeight.w800, fontSize: 16)),
               ]),
             ],
           ],

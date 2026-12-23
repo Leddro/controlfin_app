@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models/investor_profile.dart';
 import '../services/investor_profile_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/info_button.dart';
 import '../widgets/investor_quiz.dart';
 import '../widgets/app_header.dart';
@@ -148,8 +149,8 @@ class _Intro extends StatelessWidget {
 
 Color investorColor(InvestorType type) => switch (type) {
       InvestorType.conservative => const Color(0xFF38BDF8),
-      InvestorType.moderate => const Color(0xFFFBBF24),
-      InvestorType.aggressive => const Color(0xFFF87171),
+      InvestorType.moderate => AppColors.gold,
+      InvestorType.aggressive => const Color(0xFFE07A1F),
     };
 
 /// Perfil pronto: tipo, objetivo, as duas medidas e a base teórica.

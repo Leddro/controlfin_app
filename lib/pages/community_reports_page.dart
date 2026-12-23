@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/community_report_service.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/app_header.dart';
 import '../widgets/info_button.dart';
 
@@ -9,8 +10,8 @@ final _when = DateFormat("dd/MM/yyyy 'às' HH:mm", 'pt_BR');
 
 Color reportStatusColor(ReportStatus s) => switch (s) {
       ReportStatus.received => const Color(0xFF38BDF8),
-      ReportStatus.inReview => const Color(0xFFFBBF24),
-      ReportStatus.done => const Color(0xFF4ADE80),
+      ReportStatus.inReview => AppColors.gold,
+      ReportStatus.done => AppColors.gain,
     };
 
 IconData reportKindIcon(ReportKind k) => switch (k) {
@@ -278,18 +279,17 @@ class _MyReportCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBBF24).withValues(alpha: 0.08),
+                color: AppColors.gold.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                    color: const Color(0xFFFBBF24).withValues(alpha: 0.3)),
+                border:
+                    Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Resposta do desenvolvedor',
                       style: theme.textTheme.labelMedium?.copyWith(
-                          color: const Color(0xFFFBBF24),
-                          fontWeight: FontWeight.w700)),
+                          color: AppColors.gold, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
                   Text(r.reply!),
                 ],

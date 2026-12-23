@@ -14,6 +14,7 @@ import '../services/pdf_import_service.dart';
 import '../services/settings_service.dart';
 import '../services/tx_service.dart';
 import '../models/market/contribution.dart';
+import '../widgets/app_colors.dart';
 import '../widgets/info_button.dart';
 import '../widgets/bank_inbox_banner.dart';
 import '../widgets/card_editor_sheet.dart';
@@ -29,6 +30,40 @@ import 'cards_page.dart';
 import 'community_reports_page.dart';
 
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
+
+/// Confirma a exclusão de [t]: 'one' (só este), 'next' (este e os próximos)
+/// ou nulo se a pessoa desistir.
+Future<String?> askDeleteTx(BuildContext context, Tx t) {
+  final single = t.groupId == null;
+  final name = t.description.isEmpty ? t.category : t.description;
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Excluir lançamento'),
+      content: Text(single
+          ? '$name, ${_money.format(t.amount)}. Não dá para desfazer.'
+          : t.kind == TxKind.installment
+              ? 'Esta é a parcela ${t.index} de ${t.count}.'
+              : 'Este lançamento se repete todo mês.'),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        if (single)
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'one'),
+              child: const Text('Excluir'))
+        else ...[
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'one'),
+              child: const Text('Só este')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'next'),
+              child: const Text('Este e os próximos')),
+        ],
+      ],
+    ),
+  );
+}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -133,7 +168,7 @@ class _HomePageState extends State<HomePage> {
             heroTag: 'reports-fab',
             tooltip: 'Problemas e sugestões',
             backgroundColor: const Color(0xFF262626),
-            foregroundColor: const Color(0xFFFBBF24),
+            foregroundColor: AppColors.gold,
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const CommunityReportsPage())),
             child: const Icon(Icons.campaign_rounded),
@@ -755,7 +790,7 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
-          const Icon(Icons.update_rounded, size: 20, color: Color(0xFFFBBF24)),
+          const Icon(Icons.update_rounded, size: 20, color: AppColors.gold),
           const SizedBox(width: 8),
           Expanded(
             child: Text('Compras no crédito para os próximos meses',
@@ -803,15 +838,16 @@ class _HomePageState extends State<HomePage> {
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: deferred
-                  ? const Color(0xFFFBBF24)
+                  ? AppColors.gold
                   : t.type == TxType.income
-                      ? const Color(0xFF4ADE80)
-                      : const Color(0xFFF87171),
+                      ? AppColors.gain
+                      : null,
             ),
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            color: const Color(0xFFF87171),
+            color: Theme.of(context).colorScheme.outline,
+            tooltip: 'Excluir',
             onPressed: () => _confirmDelete(t),
           ),
         ],
@@ -820,32 +856,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _confirmDelete(Tx t) async {
-    if (t.groupId == null) {
-      await _service.deleteOne(t.id!);
-      return;
-    }
-
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir lançamento'),
-        content: Text(t.kind == TxKind.installment
-            ? 'Esta é a parcela ${t.index} de ${t.count}.'
-            : 'Este lançamento se repete todo mês.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, 'one'),
-              child: const Text('Só este')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, 'next'),
-              child: const Text('Este e os próximos')),
-        ],
-      ),
-    );
-
+    final choice = await askDeleteTx(context, t);
     if (choice == 'one') await _service.deleteOne(t.id!);
     if (choice == 'next') await _service.deleteGroupFrom(t.groupId!, t);
   }
@@ -1124,13 +1135,12 @@ class _TxFormState extends State<_TxForm> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBBF24).withValues(alpha: 0.10),
+        color: AppColors.gold.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
-        border:
-            Border.all(color: const Color(0xFFFBBF24).withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.layers_rounded, color: Color(0xFFFBBF24)),
+        const Icon(Icons.layers_rounded, color: AppColors.gold),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -1243,8 +1253,7 @@ class _TxFormState extends State<_TxForm> {
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
             ),
             child: Row(children: [
-              const Icon(Icons.credit_card_off_rounded,
-                  color: Color(0xFFFBBF24)),
+              const Icon(Icons.credit_card_off_rounded, color: AppColors.gold),
               const SizedBox(width: 10),
               const Expanded(
                   child: Text('Cadastre o cartão para saber em qual fatura '
@@ -1285,7 +1294,7 @@ class _TxFormState extends State<_TxForm> {
             ),
             child: Row(children: [
               const Icon(Icons.receipt_long_rounded,
-                  size: 20, color: Color(0xFFFBBF24)),
+                  size: 20, color: AppColors.gold),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

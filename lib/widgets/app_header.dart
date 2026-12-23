@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_colors.dart';
 import 'app_logo.dart';
 import 'user_avatar.dart';
 
@@ -63,7 +64,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             title,
             style: highlight
                 ? const TextStyle(
-                    fontWeight: FontWeight.w800, color: Color(0xFFFBBF24))
+                    fontWeight: FontWeight.w800, color: AppColors.gold)
                 : const TextStyle(fontWeight: FontWeight.w700),
           ),
         ]),
