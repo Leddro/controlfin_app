@@ -170,27 +170,13 @@ class _MarketSectionState extends State<MarketSection> {
               ),
               const SizedBox(height: 16),
             ],
-            if (data.macro != null) ...[
-              _MarketToday(macro: data.macro!, bitcoin: data.bitcoin),
-              const SizedBox(height: 16),
-            ],
+            // Primeiro o que pede ação; os números de apoio ficam recolhidos.
             if (plan == null)
               _Card(
                 title: 'Carteira-alvo do seu perfil',
                 child: Text(_whyNoPlan(snap.error, data)),
               )
             else ...[
-              _PortfolioCard(plan: plan, macro: data.macro!),
-              const SizedBox(height: 16),
-              _FrontierCard(plan: plan),
-              if (data.bitcoin != null) ...[
-                const SizedBox(height: 16),
-                _BitcoinCard(
-                  bitcoin: data.bitcoin!,
-                  usdBrl: data.macro?.usdBrl,
-                  plan: plan,
-                ),
-              ],
               _StocksCard(
                 plan: plan,
                 data: data,
@@ -204,7 +190,33 @@ class _MarketSectionState extends State<MarketSection> {
                 fundFetcher:
                     widget.fundFetcher ?? (kIsWeb ? null : fetchFundQuote),
               ),
+              _PortfolioCard(plan: plan, macro: data.macro!),
             ],
+            if (data.macro != null)
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const Key('market-details'),
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: const Text('Mercado e detalhes do cálculo'),
+                  children: [
+                    _MarketToday(macro: data.macro!, bitcoin: data.bitcoin),
+                    if (plan != null) ...[
+                      const SizedBox(height: 16),
+                      _FrontierCard(plan: plan),
+                      if (data.bitcoin != null) ...[
+                        const SizedBox(height: 16),
+                        _BitcoinCard(
+                          bitcoin: data.bitcoin!,
+                          usdBrl: data.macro!.usdBrl,
+                          plan: plan,
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
             if (data.warnings.isNotEmpty) ...[
               const SizedBox(height: 12),
               for (final w in data.warnings)
@@ -853,7 +865,7 @@ class _StocksCardState extends State<_StocksCard> {
         );
 
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(bottom: 16),
       child: _Card(
         title: 'Ações e FIIs da sua carteira',
         info: InfoButton(

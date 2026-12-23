@@ -78,6 +78,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    // O que pede ação vem antes; mercado e teoria começam recolhidos.
+    double top(String t) => tester.getTopLeft(find.text(t)).dy;
+    expect(top('Ações e FIIs da sua carteira'),
+        lessThan(top('Carteira-alvo do seu perfil')));
+    expect(find.text('Mercado hoje'), findsNothing);
+    await tester.tap(find.byKey(const Key('market-details')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     for (final title in [
       'Mercado hoje',
       'Carteira-alvo do seu perfil',
